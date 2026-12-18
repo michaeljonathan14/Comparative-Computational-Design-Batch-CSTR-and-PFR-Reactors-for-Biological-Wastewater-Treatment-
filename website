@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Biological Wastewater Reactor Comparison</title>
+<style>
+:root{--ink:#000;--muted:#333;--line:#bdbdbd;--bg:#fff;--card:#fff;--accent:#000;--accent2:#f0f0f0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Times New Roman', Times, serif}
+header{background:#000;color:#fff;padding:34px 5vw}
+header h1{margin:0 0 8px;font-size:clamp(24px,4vw,36px)}header p{margin:0;max-width:900px;color:#eee}
+main{max-width:1200px;margin:26px auto;padding:0 20px}.grid{display:grid;grid-template-columns: minmax(280px, .85fr) minmax(320px,1.4fr);gap:20px}
+.card{background:#e6e6e6;color:#111;border:1px solid #aaa;border-radius:10px;padding:22px;box-shadow:none;margin-bottom:20px}
+h2{font-size:20px;margin:0 0 14px}h3{font-size:16px;margin:0 0 10px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:5px}
+.field input{width:100%;padding:11px;border:1px solid #888;border-radius:5px;font:15px 'Times New Roman', Times, serif;color:#111;background:#fff}
+.field small{display:block;color:var(--muted);font-size:11px;margin-top:4px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+button{border:1px solid #111;border-radius:5px;padding:11px 16px;background:#111;color:#fff;font: bold 15px 'Times New Roman', Times, serif;cursor:pointer}
+button.secondary{background:#e5e5e5;color:var(--ink)}button:hover{filter:brightness(.95)}
+.note{font-size:13px;color:var(--muted);background:var(--accent2);padding:12px;border-radius:9px;margin-top:14px}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.metric{background:#fff;border:1px solid var(--line);padding:14px;border-radius:10px}
+.metric span{display:block;color:var(--muted);font-size:12px}.metric strong{font-size:21px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-size:12px;text-transform:uppercase}
+.eq{font-family:'Times New Roman', Times, serif;background:#f7f7f7;border:1px solid #ccc;border-radius:5px;padding:10px;margin:8px 0;overflow-wrap:anywhere}
+.chartwrap{height:260px;width:100%;overflow:hidden}svg{width:100%;height:100%}.legend{font-size:12px;color:var(--muted)}
+footer{text-align:center;color:#fff;padding:20px;font-size:12px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}.fields{grid-template-columns:1fr 1fr}}
+@media(max-width:430px){.fields{grid-template-columns:1fr}.metrics{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+<h1>Biological Wastewater Reactor Design</h1>
+<p>Interactive comparison of ideal Batch, Continuous Stirred-Tank (CSTR), and Plug Flow (PFR) reactors using a pseudo-first-order biodegradation model. Change the inputs and calculate updated results instantly.</p>
+</header>
+<main>
+<div class="grid">
+<section>
+<div class="card">
+<h2>Evaluator input panel</h2>
+<div class="fields">
+<div class="field"><label for="s0">Influent biodegradable COD, S₀ (mg/L)</label><input id="s0" type="number" min="0.001" step="any" value="590"></div>
+<div class="field"><label for="q">Flow rate, Q (m³/h)</label><input id="q" type="number" min="0.001" step="any" value="10"></div>
+<div class="field"><label for="xmass">Average biomass, X (g MLSS/L)</label><input id="xmass" type="number" min="0.001" step="any" value="2"></div>
+<div class="field"><label for="k">Specific coefficient, K (L/(g MLSS·h))</label><input id="k" type="number" min="0.000001" step="any" value="0.316"></div>
+<div class="field"><label for="conv">Target biodegradable COD conversion (%)</label><input id="conv" type="number" min="0.01" max="99.99" step="any" value="80"></div>
+<div class="field"><label for="nb">Non-biodegradable COD (mg/L)</label><input id="nb" type="number" min="0" step="any" value="90"></div>
+</div>
+<div class="note"><b>Model parameter:</b> k<sub>eff</sub> = K × X. The model assumes constant average biomass and ideal reactor behaviour.</div>
+<div class="actions"><button onclick="calculate()">Calculate results</button><button class="secondary" onclick="resetInputs()">Reset defaults</button><button class="secondary" onclick="downloadCSV()">Download results CSV</button></div>
+<div id="error" role="alert" style="color:#b42318;margin-top:10px"></div>
+</div>
+<div class="card">
+<h2>Model equations</h2>
+<div class="eq">−r<sub>S</sub> = k<sub>eff</sub>S</div>
+<div class="eq">k<sub>eff</sub> = KX</div>
+<div class="eq">Batch: t = −ln(1 − x) / k<sub>eff</sub></div>
+<div class="eq">CSTR: τ = V/Q = x / [k<sub>eff</sub>(1 − x)]</div>
+<div class="eq">PFR: τ = V/Q = −ln(1 − x) / k<sub>eff</sub></div>
+<p class="legend">Here, x is the fractional conversion of biodegradable COD. For the batch case, Q × t is shown as a throughput-equivalent volume, not a complete batch-plant volume including filling, emptying, and downtime.</p>
+</div>
+</section>
+<section>
+<div class="card">
+<h2>Calculated operating parameters</h2>
+<div class="metrics">
+<div class="metric"><span>Effective rate constant</span><strong id="keff">0.632</strong><span>h⁻¹</span></div>
+<div class="metric"><span>Biodegradable COD effluent</span><strong id="sout">118.0</strong><span>mg/L</span></div>
+<div class="metric"><span>Total COD effluent</span><strong id="totalout">208.0</strong><span>mg/L</span></div>
+</div>
+<table>
+<thead><tr><th>Reactor</th><th>Time / HRT (h)</th><th>Volume (m³)</th><th>Conversion</th></tr></thead>
+<tbody id="results"></tbody>
+</table>
+<p class="legend" id="totalRemoval"></p>
+</div>
+<div class="card">
+<h2>Reactor volume comparison</h2>
+<div class="chartwrap"><svg id="chart" viewBox="0 0 700 260" role="img" aria-label="Bar chart comparing reactor volumes"></svg></div>
+<div class="legend">Batch volume is throughput-equivalent (Q × reaction time); CSTR and PFR volumes are continuous reactor working volumes.</div>
+</div>
+<div class="card">
+<h2>Conversion response (updates with evaluator inputs)</h2>
+<div class="chartwrap"><svg id="curve" viewBox="0 0 700 260" role="img" aria-label="Time required versus conversion"></svg></div>
+<div class="legend">Curves recalculate from the current K × X, and the selected conversion is marked. The vertical axis uses a compressed logarithmic-style scale so both curves remain readable. S₀ and non-biodegradable COD affect effluent COD; Q affects reactor volume. These three inputs do not change reaction time/HRT in the stated kinetic equations.</div>
+</div>
+</section>
+</div>
+<div class="card">
+<h2>Assumptions and interpretation</h2>
+<ul>
+<li>Biodegradation follows pseudo-first-order kinetics: −r<sub>S</sub> = k<sub>eff</sub>S.</li>
+<li>Temperature, pH, and average biomass concentration remain constant.</li>
+<li>No substrate inhibition, biomass washout, or oxygen-transfer limitation is included.</li>
+<li>The CSTR is ideally mixed; the PFR has ideal plug flow; batch concentration is spatially uniform.</li>
+<li>Non-biodegradable COD is added to biodegradable COD effluent to estimate total COD effluent.</li>
+</ul>
+<p><b>Important:</b> This is a simplified comparative design model for academic analysis. Actual activated-sludge systems may require Monod/ASM kinetics, biomass growth and decay, sludge recycle, oxygen transfer, and solids-retention-time calculations.</p>
+</div>
+</main>
+<footer>Interactive academic model • Edit the inputs above and recalculate to test your own design cases.</footer>
+<script>
+const defaults={s0:590,q:10,xmass:2,k:0.316,conv:80,nb:90};
+let latest=null;
+function val(id){return Number(document.getElementById(id).value)}
+function fmt(n,d=2){return Number(n).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d})}
+function calculate(){
+ const {s0,q,xmass,k,conv,nb}=Object.fromEntries(Object.keys(defaults).map(id=>[id,val(id)]));
+ const err=document.getElementById('error');err.textContent='';
+ if(![s0,q,xmass,k,conv,nb].every(Number.isFinite)||s0<=0||q<=0||xmass<=0||k<=0||nb<0||conv<=0||conv>=100){err.textContent='Enter positive values for S₀, Q, X and K; non-negative non-biodegradable COD; and conversion between 0 and 100%.';return;}
+ const x=conv/100,keff=k*xmass,t=-Math.log(1-x)/keff,tauC=x/(keff*(1-x)),sout=s0*(1-x),totalout=sout+nb;
+ latest={s0,q,xmass,k,conv,nb,keff,t,tauC,batchVol:q*t,cstrVol:q*tauC,pfrVol:q*t,sout,totalout,totalRemoval:(s0+nb-totalout)/(s0+nb)*100};
+ document.getElementById('keff').textContent=fmt(keff,4);
+ document.getElementById('sout').textContent=fmt(sout,2);
+ document.getElementById('totalout').textContent=fmt(totalout,2);
+ document.getElementById('results').innerHTML=[
+ ['Batch',t,q*t],['CSTR',tauC,q*tauC],['PFR',t,q*t]
+ ].map(r=>`<tr><td><b>${r[0]}</b></td><td>${fmt(r[1],3)}</td><td>${fmt(r[2],3)}</td><td>${conv.toFixed(2)}%</td></tr>`).join('');
+ document.getElementById('totalRemoval').textContent=`Estimated overall total COD removal: ${fmt(latest.totalRemoval,2)}% (biodegradable COD conversion is ${conv.toFixed(2)}%).`;
+ drawBars([latest.batchVol,latest.cstrVol,latest.pfrVol]);
+ drawCurve(keff, x);
+}
+function drawBars(v){
+ const svg=document.getElementById('chart'),max=Math.max(...v)*1.18||1;
+ let s='<line x1="90" y1="220" x2="660" y2="220" stroke="#9aabba"/>';
+ ['Batch','CSTR','PFR'].forEach((n,i)=>{let y=35+i*62,w=v[i]/max*480;s+=`<text x="10" y="${y+22}" font-size="15" fill="#172536">${n}</text><rect x="90" y="${y}" width="${w}" height="32" rx="5" fill="${['#4f8da5','#176b87','#7aa7b8'][i]}"/><text x="${Math.min(96+w,630)}" y="${y+22}" font-size="13" fill="#172536">${fmt(v[i],2)} m³</text>`;});
+ svg.innerHTML=s;
+}
+function drawCurve(k, selectedX){
+ const svg=document.getElementById('curve');
+ const left=62, right=18, top=28, bottom=210, plotW=620, plotH=bottom-top;
+ // Log-like compression keeps both reactor curves readable near high conversion.
+ // The selected conversion is highlighted so changing the conversion input is visible.
+ const points=[];
+ for(let i=0;i<=990;i++){
+   const x=Math.max(0.001, (i+1)/1000);
+   points.push({x,batch:-Math.log(1-x)/k,cstr:x/(k*(1-x))});
+ }
+ const maxY=Math.max(200, ...points.map(p=>p.cstr));
+ const transform=y=>Math.log1p(y);
+ const sy=y=>bottom-(transform(y)/transform(maxY))*plotH;
+ const sx=x=>left+x*plotW;
+ const batchPath=points.map((p,i)=>(i?'L':'M')+sx(p.x)+','+sy(p.batch)).join(' ');
+ const cstrPath=points.map((p,i)=>(i?'L':'M')+sx(p.x)+','+sy(p.cstr)).join(' ');
+ const ticks=[0,1,2,5,10,25,50,100,200].filter(v=>v<=maxY);
+ let axes=`<line x1="${left}" y1="${bottom}" x2="${left+plotW}" y2="${bottom}" stroke="#333"/><line x1="${left}" y1="${top}" x2="${left}" y2="${bottom}" stroke="#333"/>`;
+ ticks.forEach(v=>{
+   const y=sy(v);
+   axes+=`<line x1="${left-4}" y1="${y}" x2="${left+plotW}" y2="${y}" stroke="#c4c4c4" stroke-dasharray="2 4"/><text x="${left-8}" y="${y+4}" font-size="10" text-anchor="end" fill="#111">${v}</text>`;
+ });
+ [0,.25,.5,.75,1].forEach(t=>{
+   axes+=`<line x1="${sx(t)}" y1="${bottom}" x2="${sx(t)}" y2="${bottom+4}" stroke="#333"/><text x="${sx(t)}" y="${bottom+18}" font-size="11" text-anchor="middle" fill="#111">${Math.round(t*100)}%</text>`;
+ });
+ const batchAt=-Math.log(1-selectedX)/k;
+ const cstrAt=selectedX/(k*(1-selectedX));
+ const markX=sx(selectedX);
+ axes+=`<line x1="${markX}" y1="${top}" x2="${markX}" y2="${bottom}" stroke="#111" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+ axes+=`<circle cx="${markX}" cy="${sy(batchAt)}" r="4.5" fill="#111"/><circle cx="${markX}" cy="${sy(cstrAt)}" r="4.5" fill="#666" stroke="#fff" stroke-width="1"/>`;
+ axes+=`<text x="${left}" y="15" font-size="12" fill="#111">Required time / HRT (h, compressed scale)</text><text x="${left+plotW/2}" y="250" font-size="12" text-anchor="middle" fill="#111">Biodegradable COD conversion (%)</text>`;
+ axes+=`<text x="${Math.min(markX+7,left+plotW-125)}" y="${top+13}" font-size="10" fill="#111">Selected: ${(selectedX*100).toFixed(1)}%</text>`;
+ svg.innerHTML=axes+`<path d="${batchPath}" fill="none" stroke="#111" stroke-width="3"/><path d="${cstrPath}" fill="none" stroke="#666" stroke-width="3"/><text x="${left+plotW-170}" y="15" font-size="12" fill="#111">— Batch / PFR</text><text x="${left+plotW-170}" y="31" font-size="12" fill="#555">— CSTR</text>`;
+}
+function resetInputs(){Object.entries(defaults).forEach(([k,v])=>document.getElementById(k).value=v);calculate();}
+function downloadCSV(){if(!latest)calculate();if(!latest)return;let rows=[['Parameter','Value'],...Object.entries(latest),[],['Reactor','Time or HRT (h)','Volume (m3)','Conversion (%)'],['Batch',latest.t,latest.batchVol,latest.conv],['CSTR',latest.tauC,latest.cstrVol,latest.conv],['PFR',latest.t,latest.pfrVol,latest.conv]];let csv=rows.map(r=>r.join(',')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='reactor_model_results.csv';a.click();URL.revokeObjectURL(a.href);}
+calculate();
+Object.keys(defaults).forEach(id=>{
+ document.getElementById(id).addEventListener('input', calculate);
+});
+</script>
+</body></html>
